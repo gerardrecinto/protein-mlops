@@ -71,7 +71,7 @@ jobs:
           load: true
           tags: protein-mlops-lab:ci
       - name: Scan for fixable critical vulnerabilities
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.33.1
         with:
           image-ref: protein-mlops-lab:ci
           severity: CRITICAL
