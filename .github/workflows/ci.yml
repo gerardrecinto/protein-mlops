@@ -1,0 +1,92 @@
+name: ci
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install numpy biopython prometheus_client pytest ruff
+      - run: ruff check .
+      - run: python -m pytest -q
+
+  train-eval:
+    needs: test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install numpy biopython prometheus_client
+      - run: python -m protein_mlops.dataset
+      - run: python -m protein_mlops.train --out runs/ci --amp bf16 --log-every 50
+      - name: Release gate
+        run: python -m protein_mlops.eval --run runs/ci --reference eval/reference.json --out eval.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: model-and-eval
+          path: |
+            runs/ci
+            eval.json
+
+  alerts:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          docker run --rm --entrypoint promtool -v "$PWD/deploy/prometheus:/r" prom/prometheus:v2.55.1 check rules /r/alerts.yml
+          docker run --rm --entrypoint promtool -v "$PWD/deploy/prometheus:/r" prom/prometheus:v2.55.1 test rules /r/alerts_test.yml
+
+  image:
+    needs: [test, train-eval, alerts]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: protein-mlops-lab:ci
+      - name: Scan for fixable critical vulnerabilities
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: protein-mlops-lab:ci
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - uses: docker/login-action@v3
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+        run: |
+          docker tag protein-mlops-lab:ci ghcr.io/${{ github.repository }}:${{ github.sha }}
+          docker tag protein-mlops-lab:ci ghcr.io/${{ github.repository }}:latest
+          docker push ghcr.io/${{ github.repository }}:${{ github.sha }}
+          docker push ghcr.io/${{ github.repository }}:latest

@@ -1,0 +1,27 @@
+groups:
+  - name: protein-lm-training
+    rules:
+      - alert: TrainingStalled
+        expr: changes(train_step[10m]) == 0 and time() - train_start_timestamp_seconds > 600
+        for: 5m
+        labels: {severity: page}
+        annotations:
+          summary: "Training has not advanced in 10 minutes"
+      - alert: TrainingLossNotFinite
+        expr: train_loss != train_loss or train_loss > 1e6
+        for: 1m
+        labels: {severity: page}
+        annotations:
+          summary: "Training loss is NaN or has diverged"
+      - alert: CheckpointStale
+        expr: time() - train_checkpoint_timestamp_seconds > 1800
+        for: 5m
+        labels: {severity: ticket}
+        annotations:
+          summary: "No checkpoint in 30 minutes, a preemption would lose that work"
+      - alert: ThroughputDrop
+        expr: train_samples_per_second < 0.5 * avg_over_time(train_samples_per_second[1h] offset 10m)
+        for: 15m
+        labels: {severity: ticket}
+        annotations:
+          summary: "Samples per second fell below half of the previous hour"

@@ -1,0 +1,30 @@
+rule_files: [alerts.yml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'train_step{job="t"}'
+        values: '1 2 3 4 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5'
+      - series: 'train_start_timestamp_seconds{job="t"}'
+        values: '0+0x24'
+      - series: 'train_loss{job="t"}'
+        values: '2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2'
+    alert_rule_test:
+      - eval_time: 24m
+        alertname: TrainingStalled
+        exp_alerts:
+          - exp_labels: {severity: page, job: t}
+            exp_annotations: {summary: "Training has not advanced in 10 minutes"}
+      - eval_time: 24m
+        alertname: TrainingLossNotFinite
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'train_loss{job="t"}'
+        values: '2 2 NaN NaN NaN'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: TrainingLossNotFinite
+        exp_alerts:
+          - exp_labels: {severity: page, job: t}
+            exp_annotations: {summary: "Training loss is NaN or has diverged"}

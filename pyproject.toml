@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "protein-mlops-lab"
+version = "0.1.0"
+description = "MLOps plumbing for protein models: mmCIF to dataset, resumable training, eval gate, metrics, SLURM and Kubernetes"
+requires-python = ">=3.11"
+dependencies = ["torch", "numpy", "biopython", "prometheus_client"]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.setuptools]
+packages = ["protein_mlops"]

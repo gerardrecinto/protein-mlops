@@ -1,0 +1,45 @@
+# Training Job that resumes from the checkpoint volume after any restart or eviction.
+# Run `python -m protein_mlops.dataset` into the image or a volume first.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: protein-lm-checkpoints
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: protein-lm-train
+spec:
+  backoffLimit: 4
+  template:
+    metadata:
+      labels:
+        app: protein-lm-train
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+    spec:
+      restartPolicy: OnFailure   # a failed or evicted run restarts and resumes
+      terminationGracePeriodSeconds: 60   # time to save a checkpoint on SIGTERM
+      containers:
+        - name: train
+          image: ghcr.io/gerardrecinto/protein-mlops-lab:latest
+          args: ["--data", "/app/data/built", "--out", "/ckpt/run", "--steps", "1000",
+                 "--amp", "bf16", "--metrics-port", "8000"]
+          ports:
+            - containerPort: 8000
+              name: metrics
+          resources:
+            requests: {cpu: "1", memory: 1Gi}
+            limits: {memory: 2Gi}
+          volumeMounts:
+            - {name: ckpt, mountPath: /ckpt}
+      volumes:
+        - name: ckpt
+          persistentVolumeClaim:
+            claimName: protein-lm-checkpoints

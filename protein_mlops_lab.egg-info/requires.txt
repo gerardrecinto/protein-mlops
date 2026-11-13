@@ -1,0 +1,8 @@
+torch
+numpy
+biopython
+prometheus_client
+
+[dev]
+pytest
+ruff

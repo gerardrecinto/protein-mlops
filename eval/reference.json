@@ -1,0 +1,13 @@
+{
+ "checkpoint": "ckpt_0000150.pt",
+ "step": 150,
+ "dataset_version": "fcc230c59669",
+ "val_masked_residues": 10818,
+ "val_loss": 3.0232875017873857,
+ "baseline_loss": 2.92323970953359,
+ "val_accuracy": 0.07413569975965982,
+ "val_perplexity": 20.558767695212467,
+ "beats_unigram_baseline": false,
+ "gate": "pass",
+ "gate_reasons": []
+}
