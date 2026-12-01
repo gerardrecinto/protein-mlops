@@ -4,7 +4,7 @@
 
 The plumbing around a protein model, not the model: turn PDB mmCIF files into a versioned dataset, train with checkpoints that survive preemption, gate a release on evaluation, export metrics and alerts, and run the same job under SLURM or Kubernetes.
 
-The model is a 2-layer masked-residue transformer trained on 19 chains (about 1,300 residues). It is a stand-in so the pipeline has something real to run.
+The model is a 2-layer masked-residue transformer trained on 19 chains (about 1,300 residues). It is sized so the pipeline has something real to run.
 
 ## Run it
 
